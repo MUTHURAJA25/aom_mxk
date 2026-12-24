@@ -1,0 +1,92 @@
+{
+    "users": [
+        {
+            "id": "1",
+            "name": "Rohit Bansal",
+            "email": "rohitbansal@fintrace.in",
+            "type": "Internal",
+            "joined": "Nov 21 2025",
+            "lastLogin": "16 Dec 2026, 10:14 AM"
+        },
+        {
+            "id": "2",
+            "name": "Sneha Patel",
+            "email": "snehapatel@fintrace.in",
+            "type": "Internal",
+            "joined": "Nov 01 2025",
+            "lastLogin": "16 Dec 2026, 10:16 AM"
+        },
+        {
+            "id": "3",
+            "name": "Neha",
+            "email": "neha@fintrace.in",
+            "type": "User",
+            "joined": "Dec 21 2025",
+            "lastLogin": "16 Dec 2026, 10:17 AM"
+        },
+        {
+            "id": "4",
+            "name": "Deepak Raj",
+            "email": "deepakraj@fintrace.in",
+            "type": "Internal",
+            "joined": "Mar 21 2025",
+            "lastLogin": "16 Dec 2026, 10:20 AM"
+        },
+        {
+            "id": "5",
+            "name": "Ramesh",
+            "email": "ramesh@fintrace.in",
+            "type": "User",
+            "joined": "Apr 21 2025",
+            "lastLogin": "16 Dec 2026, 10:39 AM"
+        },
+        {
+            "id": "6",
+            "name": "Mira Das",
+            "email": "miradas@fintrace.in",
+            "type": "User",
+            "joined": "Sep 21 2025",
+            "lastLogin": "16 Dec 2026, 10:44 AM"
+        },
+        {
+            "id": "7",
+            "name": "Rohit Bansal",
+            "email": "rohitbansal@fintrace.in",
+            "type": "Internal",
+            "joined": "Nov 21 2025",
+            "lastLogin": "16 Dec 2026, 10:14 AM"
+        },
+        {
+            "id": "8",
+            "name": "Sneha Patel",
+            "email": "snehapatel@fintrace.in",
+            "type": "Internal",
+            "joined": "Nov 01 2025",
+            "lastLogin": "16 Dec 2026, 10:16 AM"
+        },
+        {
+            "id": "9",
+            "name": "Neha",
+            "email": "neha@fintrace.in",
+            "type": "User",
+            "joined": "Dec 21 2025",
+            "lastLogin": "16 Dec 2026, 10:17 AM"
+        },
+        {
+            "id": "10",
+            "name": "Deepak Raj",
+            "email": "deepakraj@fintrace.in",
+            "type": "Internal",
+            "joined": "Mar 21 2025",
+            "lastLogin": "16 Dec 2026, 10:20 AM"
+        },
+        {
+            "id": "11",
+            "name": "Ramesh",
+            "email": "ramesh@fintrace.in",
+            "type": "User",
+            "joined": "Apr 21 2025",
+            "lastLogin": "16 Dec 2026, 10:39 AM"
+        }
+    ]
+}

@@ -1,0 +1,15 @@
+{
+    "summary": {
+        "total": 38,
+        "addedThisWeek": 12,
+        "banks": 14,
+        "branches": 12
+    },
+    "bankCoverage": [
+        { "id": "1", "bank": "Axis Bank", "stakeholder": "Stakeholder A", "nbfc": 3, "society": 2, "merchant": 0 },
+        { "id": "2", "bank": "Federal Bank", "stakeholder": "Stakeholder B", "nbfc": 3, "society": 1, "merchant": 3 },
+        { "id": "3", "bank": "Axis Bank", "stakeholder": "Stakeholder C", "nbfc": 3, "society": 3, "merchant": 1 },
+        { "id": "4", "bank": "Kotak Bank", "stakeholder": "Stakeholder D", "nbfc": 4, "society": 3, "merchant": 2 },
+        { "id": "5", "bank": "SIB Bank", "stakeholder": "Stakeholder A", "nbfc": 3, "society": 2, "merchant": 0 }
+    ]
+}

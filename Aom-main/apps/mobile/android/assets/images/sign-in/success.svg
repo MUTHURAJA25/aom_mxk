@@ -1,0 +1,15 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="76" height="76" viewBox="0 0 76 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Dialog icon">
+<path id="Vector" d="M38 76C58.9868 76 76 58.9868 76 38C76 17.0132 58.9868 0 38 0C17.0132 0 0 17.0132 0 38C0 58.9868 17.0132 76 38 76Z" fill="url(#paint0_linear_0_4)"/>
+<g id="Group">
+<path id="Vector_2" d="M50.5 38C50.5 44.9036 44.9036 50.5 38 50.5C31.0964 50.5 25.5 44.9036 25.5 38C25.5 31.0964 31.0964 25.5 38 25.5C44.9036 25.5 50.5 31.0964 50.5 38Z" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" stroke="#007F78"/>
+<path id="Vector_3" d="M34.25 38L36.75 40.5L41.75 35.5" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" stroke="#007F78"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_4" x1="76" y1="76" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+<stop stop-color="#E3F2F5"/>
+<stop offset="1" stop-color="white"/>
+</linearGradient>
+</defs>
+</svg>

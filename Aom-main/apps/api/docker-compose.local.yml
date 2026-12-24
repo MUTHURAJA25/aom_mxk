@@ -1,0 +1,63 @@
+# Local development only: runs the API and a MySQL database on this machine.
+# The root docker-compose.yml is used by the deploy pipeline; this file is separate.
+#
+#   docker compose -f docker-compose.local.yml up -d --build
+#   API: http://localhost:8001/api/v1/health
+#   docker compose -f docker-compose.local.yml down      # add -v to wipe the database
+
+name: aom-local
+
+services:
+  db:
+    image: mysql:9.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: local_root_password
+      MYSQL_DATABASE: aoms
+      MYSQL_USER: aoms
+      MYSQL_PASSWORD: local_password
+    volumes:
+      - aom_local_db:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -u root -p"$${MYSQL_ROOT_PASSWORD}" || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # --no-reload makes `artisan serve` pass the environment below to its workers;
+    # otherwise they re-read .env (DB_HOST=127.0.0.1) and can't reach the db container.
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8001
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: aoms
+      DB_USERNAME: aoms
+      DB_PASSWORD: local_password
+    ports:
+      - "8001:8000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl --fail --silent http://127.0.0.1:8000/api/v1/health | grep -q '"status":"connected"'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  aom_local_db:

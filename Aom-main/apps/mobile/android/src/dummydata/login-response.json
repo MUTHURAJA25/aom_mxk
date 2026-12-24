@@ -1,0 +1,11 @@
+{
+    "status": true,
+    "data": {
+        "user": {
+            "id": 1,
+            "name": "upfinzo",
+            "email": "user@gmail.com"
+        },
+        "token": "1|AfSdotntb6qqxeIztlbmDuUP1P9kBXkVfc0bX0Q7210c19e2"
+    }
+}

@@ -1,0 +1,76 @@
+{
+    "requests": [
+        {
+            "id": "1",
+            "entity": "ABC NBFC",
+            "type": "NBFC",
+            "stakeholder": "Stakeholder A",
+            "bank": "Yes Bank",
+            "branch": "Andheri Branch",
+            "services": "Payments, API",
+            "date": "02 Sept 2026",
+            "tsp": "TSP B",
+            "assignedBy": "Person A"
+        },
+        {
+            "id": "2",
+            "entity": "Nova Finance",
+            "type": "NBFC",
+            "stakeholder": "Stakeholder B",
+            "bank": "IDFC Bank",
+            "branch": "Wakad Branch",
+            "services": "API",
+            "date": "02 Sept 2026",
+            "tsp": "TSP A",
+            "assignedBy": "Person A"
+        },
+        {
+            "id": "3",
+            "entity": "Sunrise Society",
+            "type": "Society",
+            "stakeholder": "Stakeholder D",
+            "bank": "AU Bank",
+            "branch": "Andheri Branch",
+            "services": "API",
+            "date": "02 Sept 2026",
+            "tsp": "TSP C",
+            "assignedBy": "Person A"
+        },
+        {
+            "id": "4",
+            "entity": "UrbanCart Merchant",
+            "type": "Merchant",
+            "stakeholder": "Stakeholder D",
+            "bank": "Kotak Bank",
+            "branch": "Baner Branch",
+            "services": "CBS",
+            "date": "02 Sept 2026",
+            "tsp": "TSP A",
+            "assignedBy": "Person A"
+        },
+        {
+            "id": "5",
+            "entity": "Metro NBFC",
+            "type": "NBFC",
+            "stakeholder": "Stakeholder A",
+            "bank": "Axis Bank",
+            "branch": "Kothrud Branch",
+            "services": "Payments",
+            "date": "02 Sept 2026",
+            "tsp": "TSP B",
+            "assignedBy": "Person A"
+        },
+        {
+            "id": "6",
+            "entity": "Green Valley Society",
+            "type": "Society",
+            "stakeholder": "Stakeholder C",
+            "bank": "Federal Bank",
+            "branch": "Wakad Branch",
+            "services": "CBS, API",
+            "date": "02 Sept 2026",
+            "tsp": "TSP C",
+            "assignedBy": "Person A"
+        }
+    ]
+}
