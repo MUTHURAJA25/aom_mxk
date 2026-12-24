@@ -1,292 +1,220 @@
-
-name: AOM CI/CD Pipeline
+name: Multi-Branch CI/CD (Android & iOS)
 
 on:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: aom-production-deploy
-  cancel-in-progress: false
+  push:
+    branches:
+      - main
+      - staging
+      - develop
+  pull_request:
+    branches:
+      - main
+      - staging
+      - develop
 
 jobs:
-  frontend-build:
-    name: Stage 1 - Frontend Build
+  # ==========================================
+  # 1. RESOLVE BRANCH & ENVIRONMENT VARIABLES
+  # ==========================================
+  setup-env:
+    name: Resolve Environment
     runs-on: ubuntu-latest
+    outputs:
+      deploy_env: ${{ steps.set-env.outputs.deploy_env }}
+      api_url: ${{ steps.set-env.outputs.api_url }}
+      android_task: ${{ steps.set-env.outputs.android_task }}
+      ios_config: ${{ steps.set-env.outputs.ios_config }}
 
     steps:
-      - name: Checkout Source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Map Branch to Environment
+        id: set-env
+        run: |
+          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}"
+          echo "Detected Branch: $BRANCH"
+
+          if [ "$BRANCH" = "main" ]; then
+            echo "deploy_env=production" >> $GITHUB_OUTPUT
+            echo "api_url=https://yourdomain.com" >> $GITHUB_OUTPUT
+            echo "android_task=assembleRelease" >> $GITHUB_OUTPUT
+            echo "ios_config=Release" >> $GITHUB_OUTPUT
+          elif [ "$BRANCH" = "staging" ]; then
+            echo "deploy_env=staging" >> $GITHUB_OUTPUT
+            echo "api_url=https://yourdomain.com" >> $GITHUB_OUTPUT
+            echo "android_task=assembleRelease" >> $GITHUB_OUTPUT
+            echo "ios_config=Release" >> $GITHUB_OUTPUT
+          else
+            echo "deploy_env=development" >> $GITHUB_OUTPUT
+            echo "api_url=https://yourdomain.com" >> $GITHUB_OUTPUT
+            echo "android_task=assembleDebug" >> $GITHUB_OUTPUT
+            echo "ios_config=Debug" >> $GITHUB_OUTPUT
+          fi
+
+  # ==========================================
+  # 2. LARAVEL API (Ubuntu Runner)
+  # ==========================================
+  api-build-test:
+    name: API (${{ needs.setup-env.outputs.deploy_env }})
+    needs: setup-env
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sodium
+          coverage: none
+
+      - name: Configure .env
+        env:
+          DEPLOY_ENV: ${{ needs.setup-env.outputs.deploy_env }}
+          API_URL: ${{ needs.setup-env.outputs.api_url }}
+        run: |
+          if [ -f ".env.${DEPLOY_ENV}" ]; then
+            cp ".env.${DEPLOY_ENV}" .env
+          else
+            cp -n .env.example .env || true
+          fi
+          sed -i "s|^APP_ENV=.*|APP_ENV=${DEPLOY_ENV}|g" .env
+          sed -i "s|^APP_URL=.*|APP_URL=${API_URL}|g" .env
+
+      - name: Install Composer Dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Generate Key & Run Tests
+        run: |
+          php artisan key:generate --force
+          php artisan test
+
+  # ==========================================
+  # 3. ANDROID GRADLE BUILD (Ubuntu Runner)
+  # ==========================================
+  mobile-android:
+    name: Android (${{ needs.setup-env.outputs.deploy_env }})
+    needs: setup-env
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile/android
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/mobile/android/package-lock.json
 
-      - name: Install Frontend Dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build Frontend
-        working-directory: frontend
-        run: npm run build
-
-  backend-validation:
-    name: Stage 2 - Backend Validation
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@ec406be512d7077f68eed36e63f4d91bc006edc4
+      - name: Setup Java 17 (for Gradle)
+        uses: actions/setup-java@v4
         with:
-          php-version: '8.4'
-          extensions: mbstring, pdo, pdo_sqlite, bcmath, curl, xml, zip, mysql
-          coverage: none
-          tools: composer
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Validate Composer
-        working-directory: backend
-        run: composer validate --no-check-publish
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Backend Dependencies
-        working-directory: backend
-        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Install & Lint
+        run: |
+          npm ci
+          npm run lint
 
-      - name: Run Backend Tests
-        working-directory: backend
+      - name: Expo Prebuild & Gradle Build
         env:
-          APP_ENV: testing
-          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-          DB_CONNECTION: sqlite
-          DB_DATABASE: ':memory:'
-          CACHE_STORE: array
-          SESSION_DRIVER: array
-          QUEUE_CONNECTION: sync
-        run: php artisan test
+          EXPO_PUBLIC_API_URL: ${{ needs.setup-env.outputs.api_url }}
+          EXPO_PUBLIC_ENV: ${{ needs.setup-env.outputs.deploy_env }}
+          ANDROID_TASK: ${{ needs.setup-env.outputs.android_task }}
+        run: |
+          echo "EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}" > .env
+          echo "EXPO_PUBLIC_ENV=${EXPO_PUBLIC_ENV}" >> .env
 
-  docker-validation:
-    name: Stage 3 - Docker Validation
-    runs-on: ubuntu-latest
-    needs:
-      - frontend-build
-      - backend-validation
+          npx expo prebuild --platform android --clean
+
+          cd android
+          chmod +x gradlew
+          ./gradlew ${ANDROID_TASK} --no-daemon
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-${{ needs.setup-env.outputs.deploy_env }}
+          path: apps/mobile/android/android/app/build/outputs/apk/**/*.apk
+          retention-days: 14
+
+  # ==========================================
+  # 4. iOS XCODE BUILD (macOS Runner)
+  # ==========================================
+  mobile-ios:
+    name: iOS (${{ needs.setup-env.outputs.deploy_env }})
+    needs: setup-env
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: apps/mobile/android
 
     steps:
-      - name: Checkout Source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/mobile/android/package-lock.json
 
-      - name: Validate Docker Compose
+      - name: Install & Expo Prebuild (iOS)
         env:
-          MYSQL_PASSWORD: ci_validation_password
-          MYSQL_ROOT_PASSWORD: ci_validation_root_password
-        run: docker compose -f docker-compose.yml config --quiet
-
-      - name: Build Backend and Frontend Images
-        env:
-          MYSQL_PASSWORD: ci_validation_password
-          MYSQL_ROOT_PASSWORD: ci_validation_root_password
-        run: docker compose -f docker-compose.yml build backend frontend
-
-  deploy:
-    name: Stage 4 - Manual Deploy to EC2
-    runs-on: ubuntu-latest
-    needs:
-      - frontend-build
-      - backend-validation
-      - docker-validation
-
-    # Prevent deployment from a manually selected non-main branch.
-    if: github.ref == 'refs/heads/main'
-
-    steps:
-      - name: Checkout Source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-
-      - name: Configure SSH
-        env:
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EXPO_PUBLIC_API_URL: ${{ needs.setup-env.outputs.api_url }}
+          EXPO_PUBLIC_ENV: ${{ needs.setup-env.outputs.deploy_env }}
         run: |
-          set -eu
+          echo "EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}" > .env
+          echo "EXPO_PUBLIC_ENV=${EXPO_PUBLIC_ENV}" >> .env
 
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
+          npm ci
+          npx expo prebuild --platform ios --clean
 
-          printf '%s\n' "$EC2_SSH_KEY" |
-            tr -d '\r' > ~/.ssh/aom_deploy_key
-
-          chmod 600 ~/.ssh/aom_deploy_key
-
-          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Deploy Application
+      - name: Install CocoaPods & Build Xcode
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
+          IOS_CONFIG: ${{ needs.setup-env.outputs.ios_config }}
+          DEPLOY_ENV: ${{ needs.setup-env.outputs.deploy_env }}
         run: |
-          set -eu
+          cd ios
+          pod install --repo-update
 
-          ssh \
-            -i ~/.ssh/aom_deploy_key \
-            -o StrictHostKeyChecking=yes \
-            "$EC2_USER@$EC2_HOST" 'bash -s' <<'REMOTE'
-          set -euo pipefail
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
 
-          cd /home/ubuntu/Aom
-
-          echo "Fetching latest main branch..."
-          git pull --ff-only origin main
-
-          if [ ! -f .env ]; then
-            echo "ERROR: /home/ubuntu/Aom/.env not found"
-            exit 1
+          if [ "${IOS_CONFIG}" = "Release" ]; then
+            xcodebuild -workspace "$WORKSPACE" \
+                       -scheme "$SCHEME" \
+                       -configuration Release \
+                       -sdk iphoneos \
+                       -archivePath "build/App-${DEPLOY_ENV}.xcarchive" \
+                       CODE_SIGNING_ALLOWED=NO \
+                       archive
+          else
+            xcodebuild -workspace "$WORKSPACE" \
+                       -scheme "$SCHEME" \
+                       -configuration Debug \
+                       -sdk iphonesimulator \
+                       CODE_SIGNING_ALLOWED=NO \
+                       build
           fi
 
-          set -a
-          . ./.env
-          set +a
-
-          if [ -z "${MYSQL_PASSWORD:-}" ] || \
-             [ -z "${MYSQL_ROOT_PASSWORD:-}" ]; then
-            echo "ERROR: MySQL credentials are missing from .env"
-            exit 1
-          fi
-
-          echo "Determining next sequential image version..."
-
-          VERSION_FILE="/home/ubuntu/.aom_deploy_version"
-          CURRENT_VERSION=0
-
-          if [ -f "$VERSION_FILE" ]; then
-            SAVED_VERSION="$(cat "$VERSION_FILE")"
-
-            if [[ "$SAVED_VERSION" =~ ^v?([0-9]+)$ ]]; then
-              CURRENT_VERSION="${BASH_REMATCH[1]}"
-            fi
-          fi
-
-          while IFS= read -r IMAGE_REF; do
-            case "$IMAGE_REF" in
-              app-laravel-backend:*|app-nextjs-frontend:*)
-                TAG="${IMAGE_REF##*:}"
-
-                if [[ "$TAG" =~ ^v([0-9]+)$ ]]; then
-                  TAG_VERSION="${BASH_REMATCH[1]}"
-
-                  if (( TAG_VERSION > CURRENT_VERSION )); then
-                    CURRENT_VERSION="$TAG_VERSION"
-                  fi
-                fi
-                ;;
-            esac
-          done < <(docker image ls --format '{{.Repository}}:{{.Tag}}')
-
-          NEXT_VERSION=$((CURRENT_VERSION + 1))
-          IMAGE_TAG="v${NEXT_VERSION}"
-          export IMAGE_TAG
-
-          echo "Next deployment version: $IMAGE_TAG"
-
-          echo "Validating Docker Compose configuration..."
-          docker compose -f docker-compose.yml config --quiet
-
-          echo "Building backend and frontend images..."
-          docker compose -f docker-compose.yml build backend frontend
-
-          echo "Verifying newly built image tags..."
-          docker image inspect \
-            "app-laravel-backend:${IMAGE_TAG}" >/dev/null
-          docker image inspect \
-            "app-nextjs-frontend:${IMAGE_TAG}" >/dev/null
-
-          echo "Starting MySQL..."
-          docker compose -f docker-compose.yml up -d db
-
-          echo "Waiting for MySQL to become healthy..."
-
-          DB_READY=false
-
-          for i in $(seq 1 30); do
-            DB_STATUS="$(docker inspect \
-              --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
-              app_mysql_db_dev 2>/dev/null || true)"
-
-            if [ "$DB_STATUS" = "healthy" ]; then
-              DB_READY=true
-              echo "MySQL is healthy"
-              break
-            fi
-
-            echo "Waiting for MySQL: attempt $i/30"
-            sleep 2
-          done
-
-          if [ "$DB_READY" != "true" ]; then
-            echo "ERROR: MySQL did not become healthy"
-            docker compose -f docker-compose.yml logs --tail=100 db
-            exit 1
-          fi
-
-          echo "Recreating application containers with $IMAGE_TAG..."
-
-          docker compose -f docker-compose.yml up -d \
-            --no-deps \
-            --force-recreate \
-            backend frontend
-
-          wait_for_url() {
-            local URL="$1"
-            local SERVICE="$2"
-            local READY=false
-
-            echo "Checking $SERVICE..."
-
-            for i in $(seq 1 30); do
-              if curl -fsS --max-time 5 "$URL" >/dev/null; then
-                READY=true
-                echo "$SERVICE health check passed"
-                break
-              fi
-
-              echo "Waiting for $SERVICE: attempt $i/30"
-              sleep 2
-            done
-
-            if [ "$READY" != "true" ]; then
-              echo "ERROR: $SERVICE health check failed"
-              docker compose -f docker-compose.yml logs --tail=100 "$SERVICE"
-              return 1
-            fi
-          }
-
-          wait_for_url "http://127.0.0.1:8000/" "backend"
-          wait_for_url "http://127.0.0.1:3001/" "frontend"
-
-          printf '%s\n' "$NEXT_VERSION" > "${VERSION_FILE}.tmp"
-          mv "${VERSION_FILE}.tmp" "$VERSION_FILE"
-
-          echo "Deployment completed successfully!"
-          echo "Backend image: app-laravel-backend:${IMAGE_TAG}"
-          echo "Frontend image: app-nextjs-frontend:${IMAGE_TAG}"
-
-          docker inspect \
-            --format='{{.Name}} {{.Config.Image}}' \
-            app_laravel_backend_dev \
-            app_nextjs_frontend_dev
-
-          REMOTE
-
-      - name: Cleanup SSH Key
-        if: always()
-        run: rm -f ~/.ssh/aom_deploy_key
+      - name: Upload iOS Archive Artifact
+        if: needs.setup-env.outputs.ios_config == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcarchive-${{ needs.setup-env.outputs.deploy_env }}
+          path: apps/mobile/android/ios/build/*.xcarchive
+          retention-days: 14
