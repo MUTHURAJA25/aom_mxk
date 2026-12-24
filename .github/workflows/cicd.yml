@@ -84,10 +84,11 @@ jobs:
           sed -i "s|^APP_ENV=.*|APP_ENV=${DEPLOY_ENV}|g" .env
           sed -i "s|^APP_URL=.*|APP_URL=${API_URL}|g" .env
 
-      - name: Install Composer Dependencies
+            - name: Install Composer Dependencies
         run: |
-  composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
-  php artisan package:discover --ansi
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+          php artisan package:discover --ansi
+
 
 
 
