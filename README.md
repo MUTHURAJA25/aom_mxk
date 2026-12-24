@@ -1,2 +1,2 @@
 # aom_mxk
-fintech 
+fintech_internal
